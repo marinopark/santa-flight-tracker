@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santa Flight Tracker</title>
+<meta name="description" content="Type your address and a name, and watch Santa's sleigh fly there from Antarctica on a 3D globe. A flight-tracker style Christmas simulation with live altitude, speed, heading and ETA.">
+<meta name="keywords" content="Santa tracker, Santa flight tracker, track Santa, Christmas Eve, 3D globe, flight radar, sleigh route">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Santa Flight Tracker">
+<meta property="og:description" content="Add your address and watch Santa fly there on a 3D globe, flight-tracker style.">
+<meta property="og:url" content="https://santa-flight-tracker.vercel.app/">
+<meta property="og:image" content="https://santa-flight-tracker.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:image" content="https://santa-flight-tracker.vercel.app/og.png">
+<meta name="robots" content="index,follow">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Santa Flight Tracker","url":"https://santa-flight-tracker.vercel.app/","applicationCategory":"EntertainmentApplication","operatingSystem":"Any","description":"Add your address and a name, and watch Santa's sleigh fly there from Antarctica on a 3D globe.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Santa Flight Tracker">
+<meta name="twitter:description" content="Add your address and watch Santa fly there on a 3D globe, flight-tracker style.">
+<link rel="canonical" href="https://santa-flight-tracker.vercel.app/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Plan: night radar scope in Christmas signal colors. Green = flown / live, red = ahead / Santa. Frosted glass cards over a globe that fills the stage; panel left on desktop, bottom sheet on phones. Single dark theme. */
+:root{color-scheme:dark;--bg:#080d12;--glass:rgba(24,32,38,.72);--line:rgba(255,255,255,.13);--ink:#eef4f1;--dim:#8d9ba1;
+--red:#ff5a52;--green:#4be38a;--redglow:rgba(255,90,82,.45);--greenglow:rgba(75,227,138,.4);
+--sans:"Manrope",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);overflow:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),var(--glass);border:1px solid var(--line);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+#app{height:100%;display:grid;grid-template-columns:408px 1fr}
+@media (max-width:860px){#app{grid-template-columns:1fr;grid-template-rows:1fr auto}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#panel{background:radial-gradient(120% 60% at 0% 0%,rgba(75,227,138,.10),transparent 60%),radial-gradient(120% 60% at 100% 100%,rgba(255,90,82,.12),transparent 60%),#0d1419;border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:18px;min-width:0}
+#panel>*{flex-shrink:0}
+#panel h1{font-size:20px;font-weight:800;margin:0;letter-spacing:.01em}
+.sim{font-size:11px;font-weight:600;border-radius:8px;padding:3px 9px;white-space:nowrap;border:1.5px solid transparent;background:linear-gradient(#141c21,#141c21) padding-box,linear-gradient(90deg,var(--green),var(--red)) border-box}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#fold{display:none;background:rgba(255,255,255,.1);border:0;border-radius:10px;padding:5px 14px;cursor:pointer;font-weight:600}
+form{display:grid;grid-template-columns:1fr auto;gap:8px}
+form .field:first-child{grid-column:span 2}
+#who{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px}
+#who::placeholder{color:var(--dim)}
+#go{min-height:44px}
+.field{flex:1;min-width:0;position:relative}
+.field svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.6}
+#addr{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:11px 12px 11px 38px;font-size:16px}
+#addr::placeholder{color:var(--dim)}
+#go{background:linear-gradient(180deg,#d8443e,#9a2622);color:#ffe9c9;border:1.5px solid var(--red);border-radius:12px;padding:0 16px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 0 18px var(--redglow)}
+#go:disabled{opacity:.55;cursor:wait}
+#geoMsg{font-size:12px;color:var(--dim);margin:8px 0 0;min-height:18px}
+#geoMsg.err{color:#ff9d97}
+#share{font-size:11px;color:var(--dim);margin:2px 0 0}
+@media (max-width:860px){
+ #panel{order:2;border-right:0;border-top:1px solid var(--line);border-radius:22px 22px 0 0;margin-top:-22px;position:relative;height:47vh;max-height:47vh;padding:14px 16px 22px}
+ #panel.min{height:auto}
+ #panel.min>*:not(.head):not(#flight){display:none}
+ #fold{display:block}
+}
+</style>
+<aside id="panel">
+ <div class="head">
+  <h1>Santa Flight Tracker</h1>
+  <span class="sim">Simulation</span>
+  <button id="fold" type="button" aria-expanded="true">Hide</button>
+ </div>
+ <div>
+  <form id="addrForm">
+   <div class="field">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="addr" type="text" autocomplete="off" enterkeyhint="search" placeholder="Your address, or lat, lon" aria-label="Address to add as a stop">
+   </div>
+   <div class="field"><input id="who" type="text" autocomplete="off" maxlength="24" placeholder="Name to show (optional)" aria-label="Name to show on the map for this stop"></div>
+   <button id="go" type="submit">Add stop</button>
+  </form>
+  <p id="geoMsg">Flying to a sample stop. Add your address and a name to put yourself on Santa's route.</p>
+  <p id="share">Saved for everyone who opens this page: the name you type, a district-level place name, and a position rounded to about 1 km. Your address is sent to OpenStreetMap search once to find the position and is not saved.</p>
+ </div>
+
+<style>
+#flight{padding:14px;display:flex;flex-direction:column;gap:12px}
+.fl-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dim)}
+.call{font:700 20px var(--mono);color:var(--red);letter-spacing:.03em;text-shadow:0 0 14px var(--redglow)}
+.pill{font-size:12px;font-weight:800;border-radius:99px;padding:3px 12px;border:1.5px solid var(--green);color:var(--green);box-shadow:0 0 12px var(--greenglow);white-space:nowrap}
+.pill.done{background:rgba(75,227,138,.16)}
+.pill.hold{border-color:var(--red);color:var(--red);box-shadow:0 0 12px var(--redglow)}
+.od{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.od div{min-width:0}
+.od small{display:block;color:var(--dim);font-size:11px}
+.od b{display:block;font-size:15px;font-weight:800;overflow-wrap:anywhere;line-height:1.3}
+.od .num{font-size:12px;color:var(--dim)}
+.od div:last-child{text-align:right}
+#scrub{--p:0%;-webkit-appearance:none;appearance:none;width:100%;margin:0;height:24px;background:transparent;cursor:pointer}
+#scrub::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--red),var(--green) var(--p),rgba(255,255,255,.14) var(--p))}
+#scrub::-moz-range-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--red),var(--green) var(--p),rgba(255,255,255,.14) var(--p))}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e9f3ee,#8fa59b);border:0;box-shadow:0 0 10px var(--greenglow)}
+#scrub::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#c9d8d0;border:0;box-shadow:0 0 10px var(--greenglow)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ctl button{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:6px 11px;cursor:pointer;font-size:13px;font-weight:600}
+.seg{display:flex;margin-left:auto;border:1px solid var(--line);border-radius:11px;padding:1px}
+.seg button{border:1.5px solid transparent;background:none;font-family:var(--mono);padding:5px 8px;color:var(--dim)}
+.seg button[aria-pressed="true"]{border-color:var(--green);color:var(--red);font-weight:700;background:rgba(75,227,138,.1);box-shadow:0 0 10px var(--greenglow)}
+</style>
+ <section id="flight" class="card" aria-label="Current leg">
+  <div class="fl-top"><span class="call">SNT1225</span><span>Sleigh · 9 reindeer</span><span id="status" class="pill">Cruise</span></div>
+  <div class="od">
+   <div><small>From</small><b id="depName">Santa Base (Antarctica)</b><span class="num" id="depT"></span></div>
+   <div><small>To</small><b id="destName"></b><span class="num" id="arrT"></span></div>
+  </div>
+  <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the whole journey">
+  <div class="ctl">
+   <button id="play" type="button">Pause</button>
+   <button id="restart" type="button">↺ Restart</button>
+   <div class="seg" role="group" aria-label="Playback speed">
+    <button type="button" data-mul="1" aria-pressed="false">1×</button>
+    <button type="button" data-mul="60" aria-pressed="false">60×</button>
+    <button type="button" data-mul="240" aria-pressed="true">240×</button>
+    <button type="button" data-mul="1200" aria-pressed="false">1200×</button>
+   </div>
+  </div>
+ </section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid>div{padding:10px 11px;min-width:0;border-radius:14px;position:relative}
+.grid small{display:block;color:var(--dim);font-size:11px}
+.grid b{font:700 16px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid i{font-style:normal;font-size:11px;color:var(--dim);margin-left:3px}
+.grid svg{position:absolute;right:8px;top:8px}
+.grid .wide{grid-column:span 3}
+h2{font-size:12px;color:var(--dim);font-weight:800;margin:0 0 6px;letter-spacing:.08em;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top}
+td:first-child{padding-right:10px}
+td:first-child small{display:block;color:var(--dim);font-size:11px;line-height:1.35}
+td:last-child{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;white-space:pre-line;color:var(--green)}
+#src{font-size:11px;color:var(--dim);margin:6px 0 0}
+#stops{list-style:none;margin:0;padding:0;font-size:12px}
+#stops li{border-top:1px solid var(--line)}
+#stops li.sel{background:rgba(255,255,255,.06)}
+#stops button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:8px 4px;cursor:pointer}
+#stops button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+#stops .no{width:22px;height:22px;border:1.5px solid var(--dim);border-radius:50%;display:grid;place-items:center;font:700 11px var(--mono)}
+#stops li.next .no{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--redglow)}
+#stops li.past .no{background:var(--green);border-color:var(--green);color:#06210f}
+#stops li.past b{color:var(--dim)}
+#stops b{display:block;overflow-wrap:anywhere}
+#stops small{display:block;color:var(--dim);font-family:var(--mono)}
+#stops em{font-style:normal;color:var(--red);font-family:var(--sans)}
+.lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#shareRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+#shareBtn{background:rgba(75,227,138,.12);border:1.5px solid var(--green);border-radius:10px;padding:6px 12px;font-weight:800;cursor:pointer;color:var(--green)}
+#shareUrl{font:11px var(--mono);color:var(--dim);overflow-wrap:anywhere;user-select:all}
+#shareMsg{font-size:11px;color:var(--dim);margin:6px 0 0;min-height:16px}
+#clear{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 9px;font-size:11px;cursor:pointer;margin-bottom:6px}
+dl{margin:0;font-size:12px;display:grid;gap:8px}
+dt{font-weight:800}
+dd{margin:0;color:var(--dim);max-width:62ch}
+</style>
+ <section class="grid" aria-label="Live instruments">
+  <div class="card"><small>Altitude</small><b id="tAlt">0</b><i>ft</i>
+   <svg width="30" height="18" viewBox="0 0 30 18" fill="none" aria-hidden="true"><path d="M1 15l6-4 5 3 7-8 4 2 6-6" stroke="#4be38a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="card"><small>Speed</small><b id="tSpd">0</b><i>kt</i>
+   <svg width="30" height="20" viewBox="0 0 30 20" fill="none" aria-hidden="true"><path d="M3 18a12 12 0 0 1 6-10.4" stroke="#4be38a" stroke-width="3" stroke-linecap="round"/><path d="M11.5 6.6a12 12 0 0 1 7 0" stroke="#d9c45a" stroke-width="3" stroke-linecap="round"/><path d="M21 7.6A12 12 0 0 1 27 18" stroke="#ff5a52" stroke-width="3" stroke-linecap="round"/><path id="needle" d="M15 18V8" stroke="#eef4f1" stroke-width="2" stroke-linecap="round" style="transform-origin:15px 18px"/></svg></div>
+  <div class="card"><small>Heading</small><b id="tHdg">000</b><i>°</i>
+   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="#8d9ba1" stroke-width="1.5"/><g id="compass" style="transform-origin:12px 12px"><path d="M12 4l3 8h-6z" fill="#ff5a52"/><path d="M12 20l3-8h-6z" fill="#4be38a"/></g></svg></div>
+  <div class="card"><small>To next stop</small><b id="tRem">0</b><i>km</i></div>
+  <div class="card"><small>Time to go</small><b id="tTtg">0:00</b></div>
+  <div class="card"><small>Sim clock</small><b id="tNow">--:--</b></div>
+  <div class="card wide"><small>Santa's position (WGS84)</small><b id="tPos">--</b></div>
+ </section>
+
+ <section>
+  <div class="lh"><h2 id="stopH">Stops</h2><button id="clear" type="button" hidden>Remove unsaved stops</button></div>
+  <ol id="stops"></ol>
+  <div id="shareRow"><button id="shareBtn" type="button">Copy share link</button><span id="shareUrl"></span></div>
+  <p id="shareMsg">The link opens this route with every saved stop.</p>
+ </section>
+
+ <section>
+  <h2 id="crsH">Coordinates</h2>
+  <table><tbody id="crs"></tbody></table>
+  <p id="src"></p>
+ </section>
+
+ <section>
+  <h2>How to read this</h2>
+  <dl>
+   <div><dt>The route</dt><dd>Santa leaves a made-up base in Antarctica and visits every stop in the order it was added. Each leg follows a great circle, the shortest path over a sphere. Green is flown, dashed red is still ahead.</dd></div>
+   <div><dt>Adding a stop</dt><dd>The name you type becomes the label of your stop on the globe. Your address is converted to latitude and longitude, rounded to about 1 km, and added to the end of the route. A place already on the route is refused, so each place is tracked once.</dd></div>
+   <div><dt>Instruments</dt><dd>Altitude is in feet; FL450 means flight level 450, or 45,000 ft. Ground speed is in knots (1 kt = 1.852 km/h). Heading is the true bearing toward the next stop, 000° being north.</dd></div>
+   <div><dt>Playback</dt><dd>1× runs in real time. 240× packs four hours of flying into one minute. Drag the bar to jump anywhere in the journey.</dd></div>
+   <div><dt>What is real</dt><dd>The map, distances and coordinate conversions are real maths. The base, the 1,950 kt sleigh and the flight itself are fiction. Address positions are rounded on purpose.</dd></div>
+   <div><dt>Credits</dt><dd>Address search © OpenStreetMap contributors. Coastlines and borders from Natural Earth.</dd></div>
+  </dl>
+ </section>
+</aside>
+
+<style>
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(60% 70% at 0% 30%,rgba(75,227,138,.16),transparent 70%),radial-gradient(60% 70% at 100% 70%,rgba(255,90,82,.18),transparent 70%),var(--bg)}
+#globe{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#globe:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;font:12px/1.25 var(--mono);white-space:nowrap;color:var(--green);will-change:transform;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg)}
+.lbl.r{color:var(--red)}
+.lbl.site{color:var(--ink);font-weight:700}
+.lbl.blk{color:var(--green);border-left:3px solid var(--red);border-radius:0 8px 8px 0;padding:4px 9px;background:rgba(30,38,44,.86);font-variant-numeric:tabular-nums;font-size:12px}
+.lbl.blk b{display:block;color:#fff}
+#hud{position:absolute;left:12px;top:12px;right:68px;display:flex;gap:6px 8px;flex-wrap:wrap;font-size:12px;pointer-events:none}
+#hud span{background:rgba(30,38,44,.8);border:1px solid var(--line);border-radius:10px;padding:3px 10px;font-family:var(--mono)}
+#hud b{color:var(--red)}
+#hud em{font-style:normal;color:var(--green)}
+#tools{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+#tools button{width:44px;height:44px;background:rgba(30,38,44,.85);border:1px solid var(--line);border-radius:14px;cursor:pointer;font-size:20px;line-height:1}
+#follow{font-size:10px!important;font-weight:800;letter-spacing:.02em}
+#follow[aria-pressed="true"]{border:1.5px solid var(--green)!important;color:var(--red);box-shadow:0 0 14px var(--greenglow)}
+#toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);background:rgba(18,40,28,.92);color:var(--green);border:1px solid var(--green);border-radius:12px;padding:8px 14px;font-weight:700;display:none;max-width:calc(100% - 32px);text-align:center}
+#nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--dim)}
+</style>
+<main id="stage">
+ <canvas id="globe" aria-label="3D globe with Santa's route"></canvas>
+ <div id="labels"></div>
+ <div id="hud"><span><b>SNT1225</b></span><span id="hudDist">Plotting route</span><span id="hudEta"></span></div>
+ <div id="tools">
+  <button id="zin" type="button" aria-label="Zoom in">+</button>
+  <button id="zout" type="button" aria-label="Zoom out">−</button>
+  <button id="follow" type="button" aria-pressed="true" aria-label="Follow Santa">TRACK</button>
+ </div>
+ <div id="toast" role="status"></div>
+ <div id="nogl">This browser cannot draw the 3D globe. The instruments and coordinates still work.</div>
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
