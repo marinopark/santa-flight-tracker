@@ -117,20 +117,26 @@ form .field:first-child{grid-column:span 2}
 #scrub::-moz-range-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--red),var(--green) var(--p),rgba(255,255,255,.14) var(--p))}
 #scrub::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e9f3ee,#8fa59b);border:0;box-shadow:0 0 10px var(--greenglow)}
 #scrub::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#c9d8d0;border:0;box-shadow:0 0 10px var(--greenglow)}
+.modeRow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.livePill{font:700 11px var(--mono);color:var(--red);letter-spacing:.04em}
+.livePill::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;box-shadow:0 0 8px var(--redglow)}
+#mode{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:6px 11px;cursor:pointer;font-size:13px;font-weight:600;margin-left:auto}
+#flight.live .rp,#flight:not(.live) .livePill{display:none}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ctl button{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:6px 11px;cursor:pointer;font-size:13px;font-weight:600}
 .seg{display:flex;margin-left:auto;border:1px solid var(--line);border-radius:11px;padding:1px}
 .seg button{border:1.5px solid transparent;background:none;font-family:var(--mono);padding:5px 8px;color:var(--dim)}
 .seg button[aria-pressed="true"]{border-color:var(--green);color:var(--red);font-weight:700;background:rgba(75,227,138,.1);box-shadow:0 0 10px var(--greenglow)}
 </style>
- <section id="flight" class="card" aria-label="Current leg">
+ <section id="flight" class="card live" aria-label="Current leg">
   <div class="fl-top"><span class="call">SNT1225</span><span>Sleigh · 9 reindeer</span><span id="status" class="pill">Cruise</span></div>
   <div class="od">
    <div><small>From</small><b id="depName">Santa Base (Antarctica)</b><span class="num" id="depT"></span></div>
    <div><small>To</small><b id="destName"></b><span class="num" id="arrT"></span></div>
   </div>
-  <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the whole journey">
-  <div class="ctl">
+  <div class="modeRow"><span class="livePill">LIVE · same for everyone</span><button id="mode" type="button">Watch a replay</button></div>
+  <input id="scrub" class="rp" type="range" min="0" max="1000" value="0" aria-label="Position in the whole journey">
+  <div class="ctl rp">
    <button id="play" type="button">Pause</button>
    <button id="restart" type="button">↺ Restart</button>
    <div class="seg" role="group" aria-label="Playback speed">
@@ -188,7 +194,7 @@ dd{margin:0;color:var(--dim);max-width:62ch}
    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="#8d9ba1" stroke-width="1.5"/><g id="compass" style="transform-origin:12px 12px"><path d="M12 4l3 8h-6z" fill="#ff5a52"/><path d="M12 20l3-8h-6z" fill="#4be38a"/></g></svg></div>
   <div class="card"><small>To next stop</small><b id="tRem">0</b><i>km</i></div>
   <div class="card"><small>Time to go</small><b id="tTtg">0:00</b></div>
-  <div class="card"><small>Sim clock</small><b id="tNow">--:--</b></div>
+  <div class="card"><small id="tNowL">Time now</small><b id="tNow">--:--</b></div>
   <div class="card wide"><small>Santa's position (WGS84)</small><b id="tPos">--</b></div>
  </section>
 
@@ -208,10 +214,10 @@ dd{margin:0;color:var(--dim);max-width:62ch}
  <section>
   <h2>How to read this</h2>
   <dl>
-   <div><dt>The route</dt><dd>Santa leaves a made-up base in Antarctica and visits every stop in the order it was added. At each stop he pauses for a gift drop, then flies on. Each leg follows a great circle, the shortest path over a sphere. Green is flown, dashed red is still ahead.</dd></div>
+   <div><dt>The route</dt><dd>Santa leaves a made-up base in Antarctica and visits every stop in the order it was added. At each stop he pauses for a gift drop, then flies on, and after the last one he returns to base. Each leg follows a great circle, the shortest path over a sphere. Green is flown, dashed red is still ahead.</dd></div>
    <div><dt>Adding a stop</dt><dd>Santa asks whether you have been good this year, and only a yes gets you a stop; your answer is not saved. The name you type becomes the label of your stop on the globe. Your address is converted to latitude and longitude, rounded to about 1 km, and added to the end of the route. A place already on the route is refused, so each place is tracked once.</dd></div>
    <div><dt>Instruments</dt><dd>Altitude is in feet; FL450 means flight level 450, or 45,000 ft. Ground speed is in knots (1 kt = 1.852 km/h). Heading is the true bearing toward the next stop, 000° being north.</dd></div>
-   <div><dt>Playback</dt><dd>1× runs in real time. 240× packs four hours of flying into one minute. Drag the bar to jump anywhere in the journey.</dd></div>
+   <div><dt>Live and replay</dt><dd>Live is one shared flight: everyone who opens this page sees Santa in the same place. It runs 20 times faster than the sleigh's stated speed, so a four-hour leg takes about 12 minutes. With no address waiting, Santa flies home; a new address sends him out again, even from mid-air. Replay lets you rewatch the whole route at your own speed.</dd></div>
    <div><dt>What is real</dt><dd>The map, distances and coordinate conversions are real maths. The base, the 1,950 kt sleigh and the flight itself are fiction. Address positions are rounded on purpose.</dd></div>
    <div><dt>Credits</dt><dd>Address search © OpenStreetMap contributors. Coastlines and borders from Natural Earth.</dd></div>
   </dl>

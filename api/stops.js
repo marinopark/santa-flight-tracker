@@ -2,7 +2,7 @@
 const { put, list } = require('@vercel/blob');
 const crypto = require('crypto');
 
-const MAX_TOTAL = 500, MAX_PER_VISITOR = 5, DUP_KM = 1, EARTH_KM = 6371.0088, D2R = Math.PI / 180;
+const MAX_TOTAL = 120, MAX_PER_VISITOR = 5, DUP_KM = 1, EARTH_KM = 6371.0088, D2R = Math.PI / 180;
 const hits = new Map();   // per-instance rate limit: address lookups per IP
 
 const r2 = v => Math.round(v * 100) / 100;
