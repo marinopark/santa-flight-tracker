@@ -392,8 +392,8 @@ setInterval(() => { if (!document.hidden) loadStops(); }, 300000);
 
 /* ---------- controls ---------- */
 const ERR = {
-  empty: 'Type an address, or coordinates such as 37.38, 126.66.',
-  notfound: 'No place found for that address. Try a simpler form, such as district and city, or type latitude, longitude.',
+  empty: 'Type your city or neighborhood, for example Brooklyn or Seoul.',
+  notfound: 'Santa could not find that place. Try just the city name.',
   lookup: 'The address search did not answer. Try again in a moment.',
   slow: 'Too many tries in a minute. Wait a little and try again.',
   limit: 'You have added 5 stops, which is the most one visitor can add.',
@@ -469,7 +469,7 @@ function loop(now) {
     if (c.drop) { t.textContent = 'Gift drop at stop ' + (c.L.stop + 1) + ' · ' + S.stops[c.L.stop].name; t.style.display = 'block'; }
     else if (!c.done) t.style.display = 'none';
   }
-  if (c.done && !arrived) { const t = $('toast'); t.textContent = 'All ' + S.stops.length + (S.stops.length > 1 ? ' stops' : ' stop') + ' delivered. Santa is back at base' + (S.live ? ', waiting for the next address.' : '.'); t.style.display = 'block'; if (!S.live) S.playing = false; }
+  if (c.done && !arrived) { const t = $('toast'); t.textContent = 'All ' + S.stops.length + (S.stops.length > 1 ? ' stops' : ' stop') + ' delivered. Santa is back at base' + (S.live ? ', waiting for the next stop.' : '.'); t.style.display = 'block'; if (!S.live) S.playing = false; }
   arrived = c.done;
   updateUi(c, now);
   if (G) G.frame(c, now);

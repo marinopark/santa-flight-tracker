@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Santa Flight Tracker</title>
-<meta name="description" content="Type your address and a name, and watch Santa's sleigh fly there from Antarctica on a 3D globe. A flight-tracker style Christmas simulation with live altitude, speed, heading and ETA.">
+<meta name="description" content="Type your city and a name, and watch Santa's sleigh fly there from Antarctica on a 3D globe. A flight-tracker style Christmas simulation with live altitude, speed, heading and ETA.">
 <meta name="keywords" content="Santa tracker, Santa flight tracker, track Santa, Christmas Eve, 3D globe, flight radar, sleigh route">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Santa Flight Tracker">
-<meta property="og:description" content="Add your address and watch Santa fly there on a 3D globe, flight-tracker style.">
+<meta property="og:description" content="Add your city and watch Santa fly there on a 3D globe, flight-tracker style.">
 <meta property="og:url" content="https://santa-flight-tracker.vercel.app/">
 <meta property="og:image" content="https://santa-flight-tracker.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Santa Flight Tracker","url":"https://santa-flight-tracker.vercel.app/","applicationCategory":"EntertainmentApplication","operatingSystem":"Any","description":"Add your address and a name, and watch Santa's sleigh fly there from Antarctica on a 3D globe.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Santa Flight Tracker">
-<meta name="twitter:description" content="Add your address and watch Santa fly there on a 3D globe, flight-tracker style.">
+<meta name="twitter:description" content="Add your city and watch Santa fly there on a 3D globe, flight-tracker style.">
 <link rel="canonical" href="https://santa-flight-tracker.vercel.app/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
@@ -86,7 +86,7 @@ form .field:first-child{grid-column:span 2}
   <form id="addrForm">
    <div class="field">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-    <input id="addr" type="text" autocomplete="off" enterkeyhint="search" placeholder="Your address, or lat, lon" aria-label="Address to add as a stop">
+    <input id="addr" type="text" autocomplete="off" enterkeyhint="search" placeholder="Your city or neighborhood" aria-label="City or neighborhood to add as a stop">
    </div>
    <div class="field"><input id="who" type="text" autocomplete="off" maxlength="24" placeholder="Name to show (optional)" aria-label="Name to show on the map for this stop"></div>
    <button id="go" type="submit">Add stop</button>
@@ -95,8 +95,8 @@ form .field:first-child{grid-column:span 2}
    <b id="askQ">Have you been good this year?</b>
    <div><button id="askYes" type="button">Yes, I have</button><button id="askNo" type="button">Not really</button></div>
   </div>
-  <p id="geoMsg">Want a gift from Santa? Enter your address so he knows where to drop it.</p>
-  <p id="share">Saved for everyone who opens this page: the name you type, a district-level place name, and a position rounded to about 1 km. Your address is sent to OpenStreetMap search once to find the position and is not saved.</p>
+  <p id="geoMsg">Want a gift from Santa? Tell him your city or neighborhood. No street address needed.</p>
+  <p id="share">Shown to everyone: your name, your area and a dot rounded to about 1 km. Nothing more exact is kept. What you type is looked up once with OpenStreetMap search.</p>
  </div>
 
 <style>
@@ -215,9 +215,9 @@ dd{margin:0;color:var(--dim);max-width:62ch}
   <h2>How to read this</h2>
   <dl>
    <div><dt>The route</dt><dd>Santa leaves a made-up base in Antarctica and visits every stop in the order it was added. At each stop he pauses for a gift drop, then flies on, and after the last one he returns to base. Each leg follows a great circle, the shortest path over a sphere. Green is flown, dashed red is still ahead.</dd></div>
-   <div><dt>Adding a stop</dt><dd>Santa asks whether you have been good this year, and only a yes gets you a stop; your answer is not saved. The name you type becomes the label of your stop on the globe. Your address is converted to latitude and longitude, rounded to about 1 km, and added to the end of the route. A place already on the route is refused, so each place is tracked once.</dd></div>
+   <div><dt>Adding a stop</dt><dd>Santa asks whether you have been good this year, and only a yes gets you a stop; your answer is not saved. The name you type becomes the label of your stop on the globe. A city or neighborhood is enough: it is converted to latitude and longitude, rounded to about 1 km, and added to the end of the route. A place already on the route is refused, so each place is tracked once.</dd></div>
    <div><dt>Instruments</dt><dd>Altitude is in feet; FL450 means flight level 450, or 45,000 ft. Ground speed is in knots (1 kt = 1.852 km/h). Heading is the true bearing toward the next stop, 000° being north.</dd></div>
-   <div><dt>Live and replay</dt><dd>Live is one shared flight: everyone who opens this page sees Santa in the same place. It runs 20 times faster than the sleigh's stated speed, so a four-hour leg takes about 12 minutes. With no address waiting, Santa flies home; a new address sends him out again, even from mid-air. Replay lets you rewatch the whole route at your own speed.</dd></div>
+   <div><dt>Live and replay</dt><dd>Live is one shared flight: everyone who opens this page sees Santa in the same place. It runs 20 times faster than the sleigh's stated speed, so a four-hour leg takes about 12 minutes. With no stop waiting, Santa flies home; a new stop sends him out again, even from mid-air. Replay lets you rewatch the whole route at your own speed.</dd></div>
    <div><dt>What is real</dt><dd>The map, distances and coordinate conversions are real maths. The base, the 1,950 kt sleigh and the flight itself are fiction. Address positions are rounded on purpose.</dd></div>
    <div><dt>Credits</dt><dd>Address search © OpenStreetMap contributors. Coastlines and borders from Natural Earth.</dd></div>
   </dl>
