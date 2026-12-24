@@ -64,7 +64,7 @@ form .field:first-child{grid-column:span 2}
 #geoMsg.err{color:#ff9d97}
 #share{font-size:11px;color:var(--dim);margin:2px 0 0}
 @media (max-width:860px){
- #panel{order:2;border-right:0;border-top:1px solid var(--line);border-radius:22px 22px 0 0;margin-top:-22px;position:relative;height:47vh;max-height:47vh;padding:14px 16px 22px}
+ #panel{order:2;border-right:0;border-top:1px solid var(--line);border-radius:22px 22px 0 0;margin-top:-22px;position:relative;z-index:2;height:47vh;max-height:47vh;height:47dvh;max-height:47dvh;padding:14px 16px 22px}
  #panel.min{height:auto}
  #panel.min>*:not(.head):not(#flight){display:none}
  #fold{display:block}
@@ -198,7 +198,7 @@ dd{margin:0;color:var(--dim);max-width:62ch}
  <section>
   <h2>How to read this</h2>
   <dl>
-   <div><dt>The route</dt><dd>Santa leaves a made-up base in Antarctica and visits every stop in the order it was added. Each leg follows a great circle, the shortest path over a sphere. Green is flown, dashed red is still ahead.</dd></div>
+   <div><dt>The route</dt><dd>Santa leaves a made-up base in Antarctica and visits every stop in the order it was added. At each stop he pauses for a gift drop, then flies on. Each leg follows a great circle, the shortest path over a sphere. Green is flown, dashed red is still ahead.</dd></div>
    <div><dt>Adding a stop</dt><dd>The name you type becomes the label of your stop on the globe. Your address is converted to latitude and longitude, rounded to about 1 km, and added to the end of the route. A place already on the route is refused, so each place is tracked once.</dd></div>
    <div><dt>Instruments</dt><dd>Altitude is in feet; FL450 means flight level 450, or 45,000 ft. Ground speed is in knots (1 kt = 1.852 km/h). Heading is the true bearing toward the next stop, 000° being north.</dd></div>
    <div><dt>Playback</dt><dd>1× runs in real time. 240× packs four hours of flying into one minute. Drag the bar to jump anywhere in the journey.</dd></div>
