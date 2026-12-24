@@ -386,7 +386,12 @@ $('addrForm').addEventListener('submit', async e => {
   e.preventDefault();
   const q = $('addr').value.trim(), msg = $('geoMsg'), err = t => { msg.className = 'err'; msg.textContent = t; };
   if (!q) return err(ERR.empty);
-  $('go').disabled = true; msg.className = ''; msg.textContent = 'Finding coordinates…';
+  // Santa's question comes first; the answer only changes the wording, it is not saved
+  $('go').disabled = true; msg.className = ''; msg.textContent = '';
+  $('ask').hidden = false; $('askYes').focus();
+  const good = await new Promise(done => { $('askYes').onclick = () => done(true); $('askNo').onclick = () => done(false); });
+  $('ask').hidden = true;
+  msg.textContent = 'Finding coordinates…';
   let r = null, j = null;
   try { r = await fetch('/api/stops', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: q, name: $('who').value.trim().slice(0, 24) }) }); j = await r.json(); } catch (x) {}
   $('go').disabled = false;
@@ -401,7 +406,7 @@ $('addrForm').addEventListener('submit', async e => {
   S.follow = true; $('follow').setAttribute('aria-pressed', 'true');
   takeStops(j.stops);
   $('addr').value = ''; $('who').value = '';
-  msg.className = ''; msg.textContent = 'Added ' + j.stop.name + ' at ' + llText(j.stop.lat, j.stop.lon) + '. Saved to the shared route.';
+  msg.className = ''; msg.textContent = (good ? 'You are on the nice list. ' : 'Honesty counts, so Santa is coming anyway. ') + 'Gift drop booked for ' + j.stop.name + ' at ' + llText(j.stop.lat, j.stop.lon) + '.';
 });
 $('play').onclick = () => { if (S.simT >= S.total) restart(); else S.playing = !S.playing; lastUi = 0; };
 $('restart').onclick = restart;

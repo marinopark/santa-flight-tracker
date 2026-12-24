@@ -60,6 +60,12 @@ form .field:first-child{grid-column:span 2}
 #addr::placeholder{color:var(--dim)}
 #go{background:linear-gradient(180deg,#d8443e,#9a2622);color:#ffe9c9;border:1.5px solid var(--red);border-radius:12px;padding:0 16px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 0 18px var(--redglow)}
 #go:disabled{opacity:.55;cursor:wait}
+#ask{margin-top:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;border-color:var(--green);box-shadow:0 0 16px var(--greenglow)}
+#ask[hidden]{display:none}
+#ask b{font-size:16px}
+#ask div{display:flex;gap:8px;flex-wrap:wrap}
+#ask button{flex:1;min-height:44px;border-radius:12px;font-weight:800;cursor:pointer;border:1.5px solid var(--green);background:rgba(75,227,138,.14);color:var(--green)}
+#ask #askNo{border-color:var(--line);background:rgba(255,255,255,.06);color:var(--ink)}
 #geoMsg{font-size:12px;color:var(--dim);margin:8px 0 0;min-height:18px}
 #geoMsg.err{color:#ff9d97}
 #share{font-size:11px;color:var(--dim);margin:2px 0 0}
@@ -85,7 +91,11 @@ form .field:first-child{grid-column:span 2}
    <div class="field"><input id="who" type="text" autocomplete="off" maxlength="24" placeholder="Name to show (optional)" aria-label="Name to show on the map for this stop"></div>
    <button id="go" type="submit">Add stop</button>
   </form>
-  <p id="geoMsg">Flying to a sample stop. Add your address and a name to put yourself on Santa's route.</p>
+  <div id="ask" class="card" role="group" aria-labelledby="askQ" hidden>
+   <b id="askQ">Have you been good this year?</b>
+   <div><button id="askYes" type="button">Yes, I have</button><button id="askNo" type="button">Not really</button></div>
+  </div>
+  <p id="geoMsg">Want a gift from Santa? Enter your address so he knows where to drop it.</p>
   <p id="share">Saved for everyone who opens this page: the name you type, a district-level place name, and a position rounded to about 1 km. Your address is sent to OpenStreetMap search once to find the position and is not saved.</p>
  </div>
 
@@ -199,7 +209,7 @@ dd{margin:0;color:var(--dim);max-width:62ch}
   <h2>How to read this</h2>
   <dl>
    <div><dt>The route</dt><dd>Santa leaves a made-up base in Antarctica and visits every stop in the order it was added. At each stop he pauses for a gift drop, then flies on. Each leg follows a great circle, the shortest path over a sphere. Green is flown, dashed red is still ahead.</dd></div>
-   <div><dt>Adding a stop</dt><dd>The name you type becomes the label of your stop on the globe. Your address is converted to latitude and longitude, rounded to about 1 km, and added to the end of the route. A place already on the route is refused, so each place is tracked once.</dd></div>
+   <div><dt>Adding a stop</dt><dd>Santa asks whether you have been good this year before he adds you; your answer is not saved. The name you type becomes the label of your stop on the globe. Your address is converted to latitude and longitude, rounded to about 1 km, and added to the end of the route. A place already on the route is refused, so each place is tracked once.</dd></div>
    <div><dt>Instruments</dt><dd>Altitude is in feet; FL450 means flight level 450, or 45,000 ft. Ground speed is in knots (1 kt = 1.852 km/h). Heading is the true bearing toward the next stop, 000° being north.</dd></div>
    <div><dt>Playback</dt><dd>1× runs in real time. 240× packs four hours of flying into one minute. Drag the bar to jump anywhere in the journey.</dd></div>
    <div><dt>What is real</dt><dd>The map, distances and coordinate conversions are real maths. The base, the 1,950 kt sleigh and the flight itself are fiction. Address positions are rounded on purpose.</dd></div>
