@@ -4,7 +4,7 @@ const BASE = { lat: -78.5, lon: 106.8 };              // fictional Santa base
 const EXAMPLE = { id: 'example', lat: 37.57, lon: 126.98, name: 'Seoul City Hall (sample)', src: 'example', at: 0 };
 const VMAX_KT = 1950, KT_KMH = 1.852, CRUISE_FT = 45000;
 const FIXES = ['DASHR', 'DANCR', 'PRNCR', 'VIXEN', 'COMET', 'CUPID', 'DONDR', 'BLITZ'];
-const MAX_STOPS = 120, LSEG = 48, DUP_KM = 1;
+const LIST_MAX = 40, WIN = 8, LSEG = 48, DUP_KM = 1;   // the panel lists the latest stops; the globe draws the legs around Santa
 const DROP_S = 200;   // simulated seconds Santa stays at each stop to drop gifts
 const LIVE_K = 20;    // the shared live flight runs this many times faster than the sleigh's stated speed
 const BASE_NAME = 'Santa Base (Antarctica)';
@@ -31,8 +31,7 @@ function applyStops() {
   for (const d of local) byId.set(d.id, Object.assign({}, d, { saved: false }));
   for (const d of shared) byId.set(d.id, Object.assign({}, d, { saved: true }));
   let all = [...byId.values()].sort((a, b) => a.at - b.at);
-  S.hidden = Math.max(0, all.length - MAX_STOPS);
-  all = all.slice(0, MAX_STOPS);   // the earliest ones, so the shared timeline never shifts
+  S.hidden = 0;
   const selId = S.stops[S.sel] && S.stops[S.sel].id;
   S.isExample = !all.length;
   S.stops = all.length ? all : [Object.assign({}, EXAMPLE, { at: exAt })];
@@ -52,9 +51,10 @@ function mkSeg(a, b, t0, stop, from) {
 // waiting Santa heads home (turning round in mid-air if a new address arrives). Replay: no gaps.
 function rebuild() {
   const ep = S.stops[0].at, segs = []; S.epoch = ep; S.stopSeg = [];
-  let tEnd = 0, pos = baseV, from = BASE_NAME, km = 0;
+  let tEnd = 0, pos = baseV, from = BASE_NAME, km = 0, seen = 0;
+  const tis = S.stops.map(d => S.live ? Math.max(0, (d.at - ep) / 1000 * LIVE_K) : 0);
   S.stops.forEach((d, i) => {
-    const ti = S.live ? Math.max(0, (d.at - ep) / 1000 * LIVE_K) : 0;
+    const ti = tis[i];
     if (i > 0 && ti > tEnd) {
       const h = mkSeg(pos, baseV, tEnd, -1, from);
       if (ti < tEnd + h.durS) {
@@ -64,6 +64,9 @@ function rebuild() {
       km += h.distKm * h.fmax; segs.push(h); tEnd = h.end;
     }
     const L = mkSeg(pos, llToXYZ(d.lat, d.lon), Math.max(tEnd, ti), i, from);
+    // with others already waiting when he sets off, Santa flies this leg faster (up to 8 times)
+    while (seen < tis.length && tis[seen] <= L.t0) seen++;
+    L.boost = S.live ? Math.min(8, Math.max(1, seen - i)) : 1; L.durS /= L.boost;
     L.end = L.t0 + L.durS + DROP_S; S.stopSeg[i] = L; segs.push(L);
     km += L.distKm; tEnd = L.end; pos = L.b; from = 'Stop ' + (i + 1) + ' · ' + d.name;
   });
@@ -99,18 +102,20 @@ function renderCRS() {
 }
 function renderStops() {
   const ol = $('stops'); ol.textContent = '';
-  $('stopH').textContent = S.isExample ? 'Stops · sample' : 'Stops · ' + S.stops.length + (S.hidden ? ' latest of ' + (S.stops.length + S.hidden) : '');
+  $('stopH').textContent = S.isExample ? 'Stops · sample' : 'Stops · ' + fmt(S.stops.length) + (S.stops.length > LIST_MAX ? ' · latest ' + LIST_MAX + ' shown' : '');
   const cnt = $('count'); cnt.hidden = S.isExample;
   if (!S.isExample) {
-    const n = S.stops.length + S.hidden, ppl = S.people || 0; cnt.textContent = '';
-    const b = document.createElement('b'); b.textContent = n;
+    const n = S.stops.length, ppl = S.people || 0; cnt.textContent = '';
+    const b = document.createElement('b'); b.textContent = fmt(n);
     cnt.append(b, n > 1 ? ' places on Santa\'s route so far' : ' place on Santa\'s route so far');
-    if (ppl > 0) { const b2 = document.createElement('b'); b2.textContent = ppl; cnt.append(', added by ', b2, ppl > 1 ? ' people' : ' person'); }
+    if (ppl > 0) { const b2 = document.createElement('b'); b2.textContent = fmt(ppl); cnt.append(', added by ', b2, ppl > 1 ? ' people' : ' person'); }
   }
   const lt = $('latest'), last = S.isExample ? null : S.stops[S.stops.length - 1]; lt.hidden = !last;
   if (last) lt.textContent = 'Latest: ' + short(last.name, 24) + (last.area ? ', ' + short(last.area, 28) : '') + ' · ' + ago(last.at);
   $('clear').hidden = !S.stops.some(d => d.saved === false);
+  const first = Math.max(0, S.stops.length - LIST_MAX);
   S.stops.forEach((d, i) => {
+    d.li = null; if (i < first) return;
     const li = document.createElement('li'), bt = document.createElement('button');
     bt.type = 'button';
     const no = document.createElement('span'); no.className = 'no'; no.textContent = i + 1;
@@ -124,7 +129,7 @@ function renderStops() {
   });
   markSel();
 }
-function markSel() { S.stops.forEach((d, i) => d.li.classList.toggle('sel', i === S.sel)); }
+function markSel() { S.stops.forEach((d, i) => { if (d.li) d.li.classList.toggle('sel', i === S.sel); }); }
 
 function current() {
   const t = Math.max(0, S.simT);
@@ -134,7 +139,7 @@ function current() {
   const drop = L.stop >= 0 && t >= L.t0 + L.durS && t < L.end, dropK = drop ? (t - L.t0 - L.durS) / DROP_S : 0;
   const p = gcPoint(L.a, L.b, L.w, f), ll = xyzToLL(p), brg = gcBearing(p, L.b);
   const k = Math.min(1, tau / 0.06, (1 - tau) / 0.08);
-  return { t, i, L, tau, f, g: i + f / L.fmax, p, ll, brg, alt: CRUISE_FT * k * k * (3 - 2 * k), spd: VMAX_KT * speedFactor(tau), done, drop, dropK, home: L.stop < 0 };
+  return { t, i, L, tau, f, g: i + f / L.fmax, p, ll, brg, alt: CRUISE_FT * k * k * (3 - 2 * k), spd: VMAX_KT * speedFactor(tau) * (L.boost || 1), done, drop, dropK, home: L.stop < 0 };
 }
 function updateUi(c, now) {
   if (now - lastUi < 120) return; lastUi = now;
@@ -164,14 +169,14 @@ function updateUi(c, now) {
   $('tTtg').textContent = Math.floor(ttg / 3600) + ':' + String(Math.floor(ttg % 3600 / 60)).padStart(2, '0');
   $('tNow').textContent = hhmm(clock(c.t));
   $('tPos').textContent = llText(c.ll.lat, c.ll.lon);
-  $('needle').style.transform = 'rotate(' + (c.spd / VMAX_KT * 150 - 75).toFixed(0) + 'deg)';
+  $('needle').style.transform = 'rotate(' + (Math.min(1, c.spd / VMAX_KT) * 150 - 75).toFixed(0) + 'deg)';
   $('compass').style.transform = 'rotate(' + c.brg.deg.toFixed(0) + 'deg)';
   const eta = $('hudEta'); eta.textContent = c.done ? 'Back at base' : c.drop ? 'Dropping gifts at stop ' + (L.stop + 1) : (c.home ? 'Base ETA ' : 'Stop ' + (L.stop + 1) + ' ETA ') + hhmm(arr) + ' · ';
   if (!c.done && !c.drop) { const em = document.createElement('em'); em.textContent = fmt(rem) + ' km to go'; eta.append(em); }
   $('play').textContent = c.done ? '▶ Fly again' : S.playing ? '❚❚ Pause' : '▶ Play';
   const sv = Math.round(Math.min(1, c.t / S.total) * 1000);
   if (sv !== lastScrub) { if (document.activeElement !== $('scrub')) $('scrub').value = sv; $('scrub').style.setProperty('--p', sv / 10 + '%'); lastScrub = sv; }
-  S.stops.forEach((d, i) => { d.li.classList.toggle('past', c.t >= S.stopSeg[i].end); d.li.classList.toggle('next', i === L.stop); });
+  S.stops.forEach((d, i) => { if (d.li) { d.li.classList.toggle('past', c.t >= S.stopSeg[i].end); d.li.classList.toggle('next', i === L.stop); } });
   if (G) { G.block.textContent = ''; const b = document.createElement('b'); b.textContent = 'SNT1225'; G.block.append(b, c.drop ? 'GIFT DROP' : 'FL' + String(Math.round(c.alt / 100)).padStart(3, '0') + ' ' + Math.round(c.spd) + 'kt'); }
 }
 
@@ -273,10 +278,12 @@ function initGlobe() {
   // labels
   const mk = (cls, text) => { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.textContent = text; labels.append(d); return d; };
   const baseLbl = mk('site', 'SANTA BASE'), block = mk('blk', ''), hdgLbl = mk('site', '');
+  const win = { a: 0, n: 1 };
+  let stopIdx = [];
   let wpLbls = [], wpPts = [], wpObj = null, stopLbls = [], stopPts = [], routeObjs = [], arrows = [], pathLine = null, tube = null, glow = null;
   const alt = f => 1.004 + 0.038 * Math.sin(Math.PI * f);
   // g = leg number + fraction flown within that leg
-  const routePt = g => { const n = S.legs.length, i = Math.min(n - 1, Math.floor(g)), L = S.legs[i], f = Math.min(1, g - i) * L.fmax; return VA(gcPoint(L.a, L.b, L.w, f), alt(f)); };
+  const routePt = g => { const k = Math.max(0, Math.min(win.n - 1, Math.floor(g))), L = S.legs[win.a + k], f = Math.max(0, Math.min(1, g - k)) * L.fmax; return VA(gcPoint(L.a, L.b, L.w, f), alt(f)); };
   const basis = (m, p, fw) => { const right = new THREE.Vector3().crossVectors(fw, p); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, fw, p)); };
   const triGeo = new THREE.BufferGeometry(); triGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, .6, 0, -.45, -.4, 0, .45, -.4, 0], 3));
   const triMat = flat(RED, 0.95), stopDot = flat(RED, 1), stopRing = flat(RED, 0.7);
@@ -284,7 +291,8 @@ function initGlobe() {
   function buildRoute() {
     for (const o of routeObjs) { scene.remove(o); if (o.geometry !== triGeo) o.geometry.dispose(); }
     stopLbls.forEach(l => l.remove());
-    const n = S.legs.length, N = n * LSEG, pts = [];
+    const ci = current().i; win.a = Math.max(0, ci - WIN); win.n = Math.min(S.legs.length, ci + WIN + 1) - win.a;
+    const n = win.n, N = n * LSEG, pts = [];
     for (let i = 0; i <= N; i++) pts.push(routePt(i / LSEG));
     const plan = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: RED, dashSize: 0.016, gapSize: 0.012, transparent: true, opacity: 0.9 }));
     plan.computeLineDistances();
@@ -295,21 +303,26 @@ function initGlobe() {
     glow = new THREE.Mesh(new THREE.TubeGeometry(curve, N, 0.006, 5, false), flat(GREEN, 0.16, { blending: THREE.AdditiveBlending, side: THREE.FrontSide }));
     routeObjs = [plan, pathLine, tube, glow];
     arrows = [];
-    S.legs.forEach((L, i) => { for (let k = 1; k <= 2; k++) {
+    S.legs.slice(win.a, win.a + win.n).forEach((L, i) => { for (let k = 1; k <= 2; k++) {
       const u = k / 3, f = u * L.fmax, p = gcPoint(L.a, L.b, L.w, f), m = new THREE.Mesh(triGeo, triMat);
       m.position.copy(VA(p, alt(f) + 0.004)); basis(m, VA(p), VA(gcBearing(p, L.b).tangent)); m.userData.g = i + u; m.renderOrder = 5;
       arrows.push(m); routeObjs.push(m);
     } });
-    stopPts = S.stops.map(d => V(d.lat, d.lon, 1.0045));
+    // every stop gets a dot; rings and labels only for the stops on the legs being drawn
+    const dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(S.stops.map(d => V(d.lat, d.lon, 1.0042))), new THREE.PointsMaterial({ color: RED, size: 4, sizeAttenuation: false }));
+    routeObjs.push(dots);
+    stopIdx = S.legs.slice(win.a, win.a + win.n).filter(L => L.stop >= 0).map(L => L.stop);
+    stopPts = stopIdx.map(i => V(S.stops[i].lat, S.stops[i].lon, 1.0045));
     stopPts.forEach(v => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.006, 20), stopDot), r = new THREE.Mesh(new THREE.RingGeometry(0.010, 0.013, 32), stopRing); lay(d, v, 1.0045); lay(r, v, 1.004); routeObjs.push(d, r); });
     routeObjs.forEach(o => scene.add(o));
-    stopLbls = S.stops.map((d, i) => mk('site', (i + 1) + ' ' + short(d.name, 16) + (mine.has(d.id) ? ' (you)' : '')));
+    stopLbls = stopIdx.map(i => mk('site', (i + 1) + ' ' + short(S.stops[i].name, 16) + (mine.has(S.stops[i].id) ? ' (you)' : '')));
   }
   function setLeg(i) {
     if (wpObj) { scene.remove(wpObj); wpObj.geometry.dispose(); }
     wpLbls.forEach(l => l.remove());
+    if (i < win.a || i >= win.a + win.n || (i === win.a + win.n - 1 && i < S.legs.length - 1) || (i === win.a && i > 0)) buildRoute();
     const L = S.legs[i];
-    wpPts = L.wps.map(w => routePt(i + w.f / L.fmax));
+    wpPts = L.wps.map(w => routePt(i - win.a + w.f / L.fmax));
     wpObj = new THREE.Points(new THREE.BufferGeometry().setFromPoints(wpPts), new THREE.PointsMaterial({ color: 0xeef4f1, size: 4, sizeAttenuation: false }));
     scene.add(wpObj);
     wpLbls = L.wps.map((w, k) => mk(k % 2 ? 'r' : '', w.name));
@@ -366,7 +379,7 @@ function initGlobe() {
     basis(santa, p, fw); santa.position.copy(pos); santa.scale.setScalar(sc);
     radar.quaternion.copy(santa.quaternion); radar.position.copy(VA(c.p, alt(c.f) + 0.002)); radar.scale.setScalar(sc * 2.4);
     sweep.rotation.z = -(now % 4000) / 4000 * Math.PI * 2;
-    const g = c.g, n = Math.round(g * LSEG), as = Math.max(0.008, 0.014 * (cam.dist - 0.75));
+    const g = Math.max(0, Math.min(win.n, c.g - win.a)), n = Math.round(g * LSEG), as = Math.max(0.008, 0.014 * (cam.dist - 0.75));
     if (tube) { tube.geometry.setDrawRange(0, n * 30); glow.geometry.setDrawRange(0, n * 30); pathLine.geometry.setDrawRange(0, n + 1); }
     for (const a of arrows) { a.visible = a.userData.g <= g; a.scale.setScalar(as); }
     gifts.visible = c.drop;
@@ -380,7 +393,7 @@ function initGlobe() {
     putLabel(baseLbl, baseP, 10, -6); putLabel(block, pos, 18, -20);
     hdgLbl.textContent = String(Math.round(c.brg.deg) % 360).padStart(3, '0') + '°'; putLabel(hdgLbl, pos, 18, 18);
     const many = stopLbls.length > 6 && cam.dist > 1.9;
-    for (let i = 0; i < stopLbls.length; i++) putLabel(stopLbls[i], stopPts[i], 10, -6, !many || i === c.L.stop || i === S.sel);
+    for (let i = 0; i < stopLbls.length; i++) putLabel(stopLbls[i], stopPts[i], 10, -6, !many || stopIdx[i] === c.L.stop || stopIdx[i] === S.sel);
     for (let i = 0; i < wpLbls.length; i++) putLabel(wpLbls[i], wpPts[i], 8, 4);
     renderer.render(scene, camera);
   }
@@ -447,7 +460,7 @@ $('addrForm').addEventListener('submit', async e => {
   if (!r || !j) return err('Could not reach the server. Check your connection and try again.');
   if (r.status === 409) {
     takeStops(j.stops, j.people);
-    const k = Math.max(0, Math.min(S.stops.length - 1, j.index - S.hidden)); S.sel = k; renderCRS(); markSel();
+    const k = Math.max(0, Math.min(S.stops.length - 1, j.index)); S.sel = k; renderCRS(); markSel();
     return err('Already on the route as stop ' + (k + 1) + ' (' + short(S.stops[k].name, 24) + '). Each place is tracked once.');
   }
   if (!r.ok) return err(ERR[j.error] || ERR.server);
