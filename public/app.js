@@ -107,13 +107,15 @@ function renderStops() {
     cnt.append(b, n > 1 ? ' places on Santa\'s route so far' : ' place on Santa\'s route so far');
     if (ppl > 0) { const b2 = document.createElement('b'); b2.textContent = ppl; cnt.append(', added by ', b2, ppl > 1 ? ' people' : ' person'); }
   }
+  const lt = $('latest'), last = S.isExample ? null : S.stops[S.stops.length - 1]; lt.hidden = !last;
+  if (last) lt.textContent = 'Latest: ' + short(last.name, 24) + (last.area ? ', ' + short(last.area, 28) : '') + ' · ' + ago(last.at);
   $('clear').hidden = !S.stops.some(d => d.saved === false);
   S.stops.forEach((d, i) => {
     const li = document.createElement('li'), bt = document.createElement('button');
     bt.type = 'button';
     const no = document.createElement('span'); no.className = 'no'; no.textContent = i + 1;
     const mid = document.createElement('span'), nm = document.createElement('b'), ps = document.createElement('small');
-    nm.textContent = d.name; ps.textContent = (d.area ? d.area + ' · ' : '') + llText(d.lat, d.lon);
+    nm.textContent = d.name + (mine.has(d.id) ? ' (you)' : ''); ps.textContent = (d.area ? d.area + ' · ' : '') + llText(d.lat, d.lon);
     if (d.saved === false) { const em = document.createElement('em'); em.textContent = ' · this visit only'; ps.append(em); }
     mid.append(nm, ps);
     const t = document.createElement('span'); t.className = 'num'; t.textContent = hhmm(clock(S.stopSeg[i].t0 + S.stopSeg[i].durS));
@@ -301,7 +303,7 @@ function initGlobe() {
     stopPts = S.stops.map(d => V(d.lat, d.lon, 1.0045));
     stopPts.forEach(v => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.006, 20), stopDot), r = new THREE.Mesh(new THREE.RingGeometry(0.010, 0.013, 32), stopRing); lay(d, v, 1.0045); lay(r, v, 1.004); routeObjs.push(d, r); });
     routeObjs.forEach(o => scene.add(o));
-    stopLbls = S.stops.map((d, i) => mk('site', (i + 1) + ' ' + short(d.name, 16)));
+    stopLbls = S.stops.map((d, i) => mk('site', (i + 1) + ' ' + short(d.name, 16) + (mine.has(d.id) ? ' (you)' : '')));
   }
   function setLeg(i) {
     if (wpObj) { scene.remove(wpObj); wpObj.geometry.dispose(); }
@@ -391,7 +393,12 @@ const cleanStop = d => {
   if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   return { id: stopId(lat, lon), lat: r2(lat), lon: r2(lon), name: String(d.name || 'Unnamed place').slice(0, 40), area: String(d.area || '').slice(0, 60), src: String(d.src || ''), at: Number(d.at) || 0 };
 };
-function takeStops(list, people) { if (people > 0) S.people = people; shared = (Array.isArray(list) ? list : []).map(cleanStop).filter(Boolean); sharedSeen = true; applyStops(); }
+function takeStops(list, people) {
+  if (people > 0) S.people = people;
+  shared = (Array.isArray(list) ? list : []).map(cleanStop).filter(Boolean); sharedSeen = true; applyStops();
+  if (!$('ask').hidden || $('go').disabled) return;
+  const m = myStatus(); if (m) showDone(m);
+}
 async function loadStops() {
   try { const r = await fetch('/api/stops'); if (r.ok) { const j = await r.json(); takeStops(j.stops, j.people); } } catch (e) {}
 }
@@ -399,6 +406,19 @@ setInterval(() => { if (!document.hidden) loadStops(); }, 300000);
 
 /* ---------- controls ---------- */
 let askedName = false;
+const mine = new Set();
+try { JSON.parse(localStorage.getItem('santa.mine') || '[]').forEach(id => mine.add(String(id))); } catch (e) {}
+const saveMine = () => { try { localStorage.setItem('santa.mine', JSON.stringify([...mine])); } catch (e) {} };
+const ago = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+// one line on where the visitor's own stop stands: done, next, or how many are ahead
+function myStatus() {
+  const i = S.stops.findIndex(d => mine.has(d.id)); if (i < 0 || !S.live) return '';
+  const seg = S.stopSeg[i], t = current().t, at = hhmm(clock(seg.t0 + seg.durS));
+  if (t >= seg.end) return 'Santa dropped the gift for ' + S.stops[i].name + ' at ' + at + '.';
+  const ahead = S.stops.filter((d, k) => k < i && t < S.stopSeg[k].end).length, mins = Math.max(1, Math.round((seg.t0 + seg.durS - t) / LIVE_K / 60));
+  return 'Santa reaches ' + S.stops[i].name + ' around ' + at + ', in about ' + mins + ' min' + (ahead ? ', after ' + ahead + (ahead > 1 ? ' other stops.' : ' other stop.') : '.');
+}
+function showDone(text) { $('doneTxt').textContent = text; $('done').hidden = !text; }
 const ERR = {
   empty: 'Type your city or neighborhood, for example Brooklyn or Seoul.',
   notfound: 'Santa could not find that place. Try just the city name.',
@@ -413,7 +433,7 @@ $('addrForm').addEventListener('submit', async e => {
   const q = $('addr').value.trim(), msg = $('geoMsg'), err = t => { msg.className = 'err'; msg.textContent = t; };
   if (!q) return err(ERR.empty);
   // nudge once for a name; pressing the button again goes ahead without one
-  if (!$('who').value.trim() && !askedName) { askedName = true; $('who').focus(); msg.className = ''; msg.textContent = 'Who is the gift for? Add a name for the tag, or press Add stop again to skip.'; return; }
+  if (!$('who').value.trim() && !askedName) { askedName = true; $('who').focus(); msg.className = ''; msg.textContent = 'Who is the gift for? Add a name for the tag, or press the button again to skip.'; return; }
   // Santa's question comes first; only a yes gets a stop, and the answer is not saved
   $('go').disabled = true; msg.className = ''; msg.textContent = '';
   $('ask').hidden = false; $('askYes').focus();
@@ -435,7 +455,9 @@ $('addrForm').addEventListener('submit', async e => {
   S.follow = true; $('follow').setAttribute('aria-pressed', 'true');
   takeStops(j.stops, j.people);
   $('addr').value = ''; $('who').value = '';
-  msg.className = ''; msg.textContent = 'You are on the nice list. Gift drop booked for ' + j.stop.name + ' at ' + llText(j.stop.lat, j.stop.lon) + '.';
+  mine.add(j.stop.id); saveMine(); renderStops(); if (G) G.buildRoute(); lastLeg = -1;
+  msg.className = ''; msg.textContent = '';
+  showDone('You are on the nice list. ' + myStatus());
 });
 function setMode(live) {
   S.live = live; $('flight').classList.toggle('live', live);
@@ -454,13 +476,16 @@ document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
 });
 const SHARE_URL = location.origin + '/';
 $('shareUrl').textContent = SHARE_URL;
-$('shareBtn').onclick = async () => {
-  const n = S.stops.filter(d => d.saved).length, unsaved = false;
-  const text = "I'm tracking Santa's sleigh" + (n ? ' across ' + n + (n > 1 ? ' stops' : ' stop') : '') + ' on a 3D globe. Add your address and watch him fly to you: ' + SHARE_URL;
+async function shareRoute(out) {
+  const n = S.stops.filter(d => d.saved).length, me = S.stops.some(d => mine.has(d.id));
+  const text = (me ? 'Santa is flying to me right now. ' : 'Santa is live on radar' + (n ? ' with ' + n + (n > 1 ? ' stops' : ' stop') : '') + '. ') + 'Add your city and watch him come to you:';
+  try { if (navigator.share) { await navigator.share({ title: 'Santa Flight Tracker', text, url: SHARE_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
-  $('shareMsg').textContent = (ok ? 'Link copied with a short message.' : 'Copying is blocked here. Select the link above and copy it.') + (unsaved ? ' Stops marked "this visit only" are not part of the shared route.' : '');
-};
+  try { await navigator.clipboard.writeText(text + ' ' + SHARE_URL); ok = true; } catch (e) {}
+  out.textContent = ok ? 'Link copied with a short message.' : 'Copying is blocked here. Select the link in the Stops section and copy it.';
+}
+$('shareBtn').onclick = () => shareRoute($('shareMsg'));
+$('doneShare').onclick = () => shareRoute($('doneTxt'));
 $('follow').onclick = () => { S.follow = !S.follow; $('follow').setAttribute('aria-pressed', String(S.follow)); };
 $('fold').onclick = () => { const m = $('panel').classList.toggle('min'); $('fold').textContent = m ? 'Show' : 'Hide'; $('fold').setAttribute('aria-expanded', String(!m)); };
 
