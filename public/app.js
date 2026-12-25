@@ -398,6 +398,7 @@ async function loadStops() {
 setInterval(() => { if (!document.hidden) loadStops(); }, 300000);
 
 /* ---------- controls ---------- */
+let askedName = false;
 const ERR = {
   empty: 'Type your city or neighborhood, for example Brooklyn or Seoul.',
   notfound: 'Santa could not find that place. Try just the city name.',
@@ -411,6 +412,8 @@ $('addrForm').addEventListener('submit', async e => {
   e.preventDefault();
   const q = $('addr').value.trim(), msg = $('geoMsg'), err = t => { msg.className = 'err'; msg.textContent = t; };
   if (!q) return err(ERR.empty);
+  // nudge once for a name; pressing the button again goes ahead without one
+  if (!$('who').value.trim() && !askedName) { askedName = true; $('who').focus(); msg.className = ''; msg.textContent = 'Who is the gift for? Add a name for the tag, or press Add stop again to skip.'; return; }
   // Santa's question comes first; only a yes gets a stop, and the answer is not saved
   $('go').disabled = true; msg.className = ''; msg.textContent = '';
   $('ask').hidden = false; $('askYes').focus();
