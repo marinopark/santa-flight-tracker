@@ -30,6 +30,7 @@ async function readAll() {
   return out.sort((a, b) => a.at - b.at);
 }
 const pub = s => ({ id: s.id, lat: s.lat, lon: s.lon, at: s.at, name: s.name, area: s.area, src: s.src });
+const people = (list, extra) => new Set(list.map(s => s.h).concat(extra || []).filter(Boolean)).size;
 const cleanName = s => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} .\-_'!&]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
 
 async function nominatim(q) {
@@ -60,7 +61,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const stops = await readAll();
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-      return res.status(200).json({ stops: stops.map(pub) });
+      return res.status(200).json({ stops: stops.map(pub), people: people(stops) });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
 
@@ -83,7 +84,7 @@ module.exports = async (req, res) => {
     const lat = r2(g.lat), lon = r2(g.lon), id = stopId(lat, lon);
     const stops = await readAll();
     const dup = stops.findIndex(s => s.id === id || km(s, { lat, lon }) < DUP_KM);
-    if (dup >= 0) return res.status(409).json({ error: 'duplicate', index: dup, stops: stops.map(pub) });
+    if (dup >= 0) return res.status(409).json({ error: 'duplicate', index: dup, stops: stops.map(pub), people: people(stops) });
     if (stops.filter(s => s.h === who).length >= MAX_PER_VISITOR) return res.status(429).json({ error: 'limit' });
     if (stops.length >= MAX_TOTAL) return res.status(507).json({ error: 'full' });
 
@@ -92,7 +93,7 @@ module.exports = async (req, res) => {
     const meta = Buffer.from(JSON.stringify({ n: name, a: area, s: g.src, h: who }), 'utf8').toString('base64url');
     await put('stops/' + id + '/' + now + '~' + meta, '1', { access: 'public', addRandomSuffix: false, contentType: 'text/plain' });
     const stop = { id, lat, lon, at: now, name, area, src: g.src };
-    return res.status(200).json({ stop, stops: stops.map(pub).concat(stop) });
+    return res.status(200).json({ stop, stops: stops.map(pub).concat(stop), people: people(stops, who) });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: 'server' });

@@ -100,6 +100,13 @@ function renderCRS() {
 function renderStops() {
   const ol = $('stops'); ol.textContent = '';
   $('stopH').textContent = S.isExample ? 'Stops · sample' : 'Stops · ' + S.stops.length + (S.hidden ? ' latest of ' + (S.stops.length + S.hidden) : '');
+  const cnt = $('count'); cnt.hidden = S.isExample;
+  if (!S.isExample) {
+    const n = S.stops.length + S.hidden, ppl = S.people || 0; cnt.textContent = '';
+    const b = document.createElement('b'); b.textContent = n;
+    cnt.append(b, n > 1 ? ' places on Santa\'s route so far' : ' place on Santa\'s route so far');
+    if (ppl > 0) { const b2 = document.createElement('b'); b2.textContent = ppl; cnt.append(', added by ', b2, ppl > 1 ? ' people' : ' person'); }
+  }
   $('clear').hidden = !S.stops.some(d => d.saved === false);
   S.stops.forEach((d, i) => {
     const li = document.createElement('li'), bt = document.createElement('button');
@@ -384,9 +391,9 @@ const cleanStop = d => {
   if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   return { id: stopId(lat, lon), lat: r2(lat), lon: r2(lon), name: String(d.name || 'Unnamed place').slice(0, 40), area: String(d.area || '').slice(0, 60), src: String(d.src || ''), at: Number(d.at) || 0 };
 };
-function takeStops(list) { shared = (Array.isArray(list) ? list : []).map(cleanStop).filter(Boolean); sharedSeen = true; applyStops(); }
+function takeStops(list, people) { if (people > 0) S.people = people; shared = (Array.isArray(list) ? list : []).map(cleanStop).filter(Boolean); sharedSeen = true; applyStops(); }
 async function loadStops() {
-  try { const r = await fetch('/api/stops'); if (r.ok) takeStops((await r.json()).stops); } catch (e) {}
+  try { const r = await fetch('/api/stops'); if (r.ok) { const j = await r.json(); takeStops(j.stops, j.people); } } catch (e) {}
 }
 setInterval(() => { if (!document.hidden) loadStops(); }, 300000);
 
@@ -416,14 +423,14 @@ $('addrForm').addEventListener('submit', async e => {
   $('go').disabled = false;
   if (!r || !j) return err('Could not reach the server. Check your connection and try again.');
   if (r.status === 409) {
-    takeStops(j.stops);
+    takeStops(j.stops, j.people);
     const k = Math.max(0, Math.min(S.stops.length - 1, j.index - S.hidden)); S.sel = k; renderCRS(); markSel();
     return err('Already on the route as stop ' + (k + 1) + ' (' + short(S.stops[k].name, 24) + '). Each place is tracked once.');
   }
   if (!r.ok) return err(ERR[j.error] || ERR.server);
   setMode(true);
   S.follow = true; $('follow').setAttribute('aria-pressed', 'true');
-  takeStops(j.stops);
+  takeStops(j.stops, j.people);
   $('addr').value = ''; $('who').value = '';
   msg.className = ''; msg.textContent = 'You are on the nice list. Gift drop booked for ' + j.stop.name + ' at ' + llText(j.stop.lat, j.stop.lon) + '.';
 });
