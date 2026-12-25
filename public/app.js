@@ -342,7 +342,7 @@ function initGlobe() {
   const zoom = k => { zoomed = true; cam.dist = Math.max(1.12, Math.min(fit * 1.5, cam.dist * k)); };
 
   const ptr = new Map(); let pinch = 0;
-  const unfollow = () => { if (S.follow) { S.follow = false; $('follow').setAttribute('aria-pressed', 'false'); } };
+  const unfollow = () => { S.lastInput = performance.now(); if (S.follow) { S.follow = false; $('follow').setAttribute('aria-pressed', 'false'); } };
   canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = 0; });
   canvas.addEventListener('pointermove', e => {
     const p = ptr.get(e.pointerId); if (!p) return;
@@ -356,7 +356,7 @@ function initGlobe() {
       if (pinch) zoom(pinch / d); pinch = d;
     }
   });
-  const up = e => { ptr.delete(e.pointerId); pinch = 0; };
+  const up = e => { ptr.delete(e.pointerId); pinch = 0; if (!S.follow) S.lastInput = performance.now(); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
   $('zin').onclick = () => zoom(0.8); $('zout').onclick = () => zoom(1.25);
@@ -370,6 +370,8 @@ function initGlobe() {
   }
   const baseP = VA(baseV, 1.004);
   function frame(c, now) {
+    // ten seconds after the last drag, swing back to Santa while he is on the move
+    if (!S.follow && !ptr.size && !c.done && now - (S.lastInput || 0) > 10000) { S.follow = true; $('follow').setAttribute('aria-pressed', 'true'); }
     if (S.follow) {
       const dl = ((c.ll.lon - cam.lon + 540) % 360) - 180;
       cam.lon += dl * 0.06; cam.lat += (Math.max(-80, Math.min(80, c.ll.lat)) - cam.lat) * 0.06;
@@ -499,7 +501,7 @@ async function shareRoute(out) {
 }
 $('shareBtn').onclick = () => shareRoute($('shareMsg'));
 $('doneShare').onclick = () => shareRoute($('doneTxt'));
-$('follow').onclick = () => { S.follow = !S.follow; $('follow').setAttribute('aria-pressed', String(S.follow)); };
+$('follow').onclick = () => { S.lastInput = performance.now(); S.follow = !S.follow; $('follow').setAttribute('aria-pressed', String(S.follow)); };
 $('fold').onclick = () => { const m = $('panel').classList.toggle('min'); $('fold').textContent = m ? 'Show' : 'Hide'; $('fold').setAttribute('aria-expanded', String(!m)); };
 
 let prev = 0, arrived = false, lastDrop = -1;
